@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://android.com">
+
     <application android:label="Sample IDE Plugin">
         <meta-data
             android:name="com.jeremy.ide.plugin.entry"
             android:value="com.jeremy.sampleplugin.HelloPlugin" />
     </application>
+
 </manifest>
