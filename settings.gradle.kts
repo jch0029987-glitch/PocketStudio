@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AndroidIDE"
+rootProject.name = "PocketStudio"
 include(":app", ":plugin-api", ":sample-plugin")

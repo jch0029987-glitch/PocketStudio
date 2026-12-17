@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://android.com">
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="Jeremy IDE"
+        android:label="PocketStudio"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"
