@@ -1,4 +1,4 @@
-name: Build Jeremy IDE & Sample Plugin
+name: Build PocketStudio & Sample Plugin
 
 on:
   push:
@@ -21,6 +21,11 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
+      - name: Install Android 17 (API 37) SDK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -30,10 +35,10 @@ jobs:
       - name: Build IDE and Sample Plugin APKs
         run: ./gradlew :app:assembleDebug :sample-plugin:assembleDebug
 
-      - name: Upload Jeremy IDE APK
+      - name: Upload PocketStudio APK
         uses: actions/upload-artifact@v4
         with:
-          name: jeremy-ide-debug
+          name: pocketstudio-debug
           path: app/build/outputs/apk/debug/*.apk
 
       - name: Upload Sample Plugin APK
