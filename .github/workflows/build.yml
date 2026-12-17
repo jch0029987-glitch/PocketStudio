@@ -21,14 +21,8 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Install Android 17 (API 37) Platform
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          mkdir -p "$ANDROID_HOME/platforms"
-          curl -sL "https://google.com" -o /tmp/platform-37.zip
-          unzip -q /tmp/platform-37.zip -d "$ANDROID_HOME/platforms/"
-          mv "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
-          rm /tmp/platform-37.zip
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
