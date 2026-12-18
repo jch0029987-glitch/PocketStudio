@@ -41,6 +41,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun listEditableFiles(projectDir: File): List<File> {
+    return projectDir.walkTopDown()
+        .onEnter { it.name !in setOf("build", ".gradle", "wrapper") }
+        .filter { it.isFile && it.extension in setOf("kt", "kts", "xml", "properties", "json") }
+        .sortedBy { it.relativeTo(projectDir).path }
+        .toList()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PocketStudioApp() {
@@ -50,21 +58,19 @@ fun PocketStudioApp() {
     val toolchain = remember { ToolchainManager(context) }
     val buildRunner = remember { GradleBuildRunner(context, toolchain) }
 
-    val workspaceDir = remember {
-        File(context.filesDir, "workspace").apply {
-            mkdirs()
-            val sample = File(this, "Main.kt")
-            if (!sample.exists()) {
-                sample.writeText("package com.jeremy.app\n\nfun main() {\n    println(\"Hello PocketStudio!\")\n}\n")
-            }
-        }
+    val workspaceRoot = remember { File(context.filesDir, "workspace").apply { mkdirs() } }
+    var activeProject by remember {
+        mutableStateOf(
+            workspaceRoot.listFiles()?.firstOrNull { it.isDirectory }
+                ?: ProjectScaffolder.createComposeProject(context, workspaceRoot, "MyApp", "com.jeremy.myapp")
+        )
     }
-
-    var files by remember { mutableStateOf(workspaceDir.listFiles()?.toList().orEmpty()) }
-    var activeFile by remember { mutableStateOf(files.firstOrNull()) }
-    var consoleOutput by remember { mutableStateOf("PocketStudio ready.\n") }
+    var files by remember(activeProject) { mutableStateOf(listEditableFiles(activeProject)) }
+    var activeFile by remember(activeProject) { mutableStateOf(files.firstOrNull { it.name == "MainActivity.kt" } ?: files.firstOrNull()) }
+    var consoleOutput by remember { mutableStateOf("Project: ${activeProject.name}\n") }
     var isBusy by remember { mutableStateOf(false) }
     var showNewFile by remember { mutableStateOf(false) }
+    var showNewProject by remember { mutableStateOf(false) }
     val consoleScroll = rememberScrollState()
     val editor = remember { CodeEditor(context).apply { textSizePx = 38f } }
 
@@ -101,21 +107,24 @@ fun PocketStudioApp() {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.width(260.dp)) {
+            ModalDrawerSheet(modifier = Modifier.width(280.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Workspace", style = MaterialTheme.typography.titleMedium)
-                    IconButton(onClick = { showNewFile = true }) { Icon(Icons.Default.NoteAdd, "New") }
+                    Text(activeProject.name, style = MaterialTheme.typography.titleMedium)
+                    Row {
+                        IconButton(onClick = { showNewProject = true }) { Icon(Icons.Default.CreateNewFolder, "New Project") }
+                        IconButton(onClick = { showNewFile = true }) { Icon(Icons.Default.NoteAdd, "New File") }
+                    }
                 }
                 HorizontalDivider()
                 LazyColumn {
                     items(files) { file ->
                         NavigationDrawerItem(
                             icon = { Icon(Icons.Default.Description, null) },
-                            label = { Text(file.name) },
+                            label = { Text(file.relativeTo(activeProject).path, maxLines = 1) },
                             selected = file == activeFile,
                             onClick = {
                                 activeFile?.writeText(editor.text.toString())
@@ -133,11 +142,9 @@ fun PocketStudioApp() {
             modifier = Modifier.fillMaxSize().imePadding(),
             topBar = {
                 TopAppBar(
-                    title = { Text(activeFile?.name ?: "PocketStudio") },
+                    title = { Text(activeFile?.name ?: activeProject.name) },
                     navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, "Files")
-                        }
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Default.Menu, "Files") }
                     },
                     actions = {
                         IconButton(enabled = !isBusy, onClick = {
@@ -153,7 +160,7 @@ fun PocketStudioApp() {
                             activeFile?.writeText(editor.text.toString())
                             scope.launch {
                                 isBusy = true
-                                buildRunner.runBuild(workspaceDir) { consoleOutput += it }
+                                buildRunner.runBuild(activeProject) { consoleOutput += it }
                                 isBusy = false
                             }
                         }) { Icon(Icons.Default.PlayArrow, "Build") }
@@ -212,14 +219,39 @@ fun PocketStudioApp() {
             confirmButton = {
                 TextButton(onClick = {
                     if (name.isNotBlank()) {
-                        val created = File(workspaceDir, name.trim()).apply { writeText("") }
-                        files = workspaceDir.listFiles()?.toList().orEmpty()
+                        val created = File(activeFile?.parentFile ?: activeProject, name.trim()).apply { writeText("") }
+                        files = listEditableFiles(activeProject)
                         activeFile = created
                     }
                     showNewFile = false
                 }) { Text("Create") }
             },
             dismissButton = { TextButton(onClick = { showNewFile = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showNewProject) {
+        var appName by remember { mutableStateOf("DemoApp") }
+        var pkgName by remember { mutableStateOf("com.jeremy.demo") }
+        AlertDialog(
+            onDismissRequest = { showNewProject = false },
+            title = { Text("New Android 17 Project") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = appName, onValueChange = { appName = it }, label = { Text("App Name") }, singleLine = true)
+                    OutlinedTextField(value = pkgName, onValueChange = { pkgName = it }, label = { Text("Package Name") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (appName.isNotBlank() && pkgName.isNotBlank()) {
+                        activeProject = ProjectScaffolder.createComposeProject(context, workspaceRoot, appName, pkgName)
+                        consoleOutput += "Created project: ${activeProject.name}\n"
+                    }
+                    showNewProject = false
+                }) { Text("Create") }
+            },
+            dismissButton = { TextButton(onClick = { showNewProject = false }) { Text("Cancel") } }
         )
     }
 }
