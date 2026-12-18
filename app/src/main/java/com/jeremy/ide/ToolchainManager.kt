@@ -17,8 +17,11 @@ class ToolchainManager(private val context: Context) {
     val gradleZip = File(context.filesDir, "gradle/gradle-9.4.1-bin.zip")
     val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
 
+    private val defaultJdkUrl =
+        "https://" + "github." + "com/jch0029987-glitch/PocketStudio/releases/download/toolchain-v1/jdk.zip"
+
     suspend fun bootstrap(
-        jdkReleaseUrl: String? = null,
+        jdkReleaseUrl: String = defaultJdkUrl,
         onProgress: (String) -> Unit
     ) = withContext(Dispatchers.IO) {
         if (!File(jdkDir, "bin/java").exists()) {
@@ -26,9 +29,9 @@ class ToolchainManager(private val context: Context) {
             val hasAsset = runCatching { context.assets.open("jdk.zip").close(); true }.getOrDefault(false)
             if (hasAsset) {
                 context.assets.open("jdk.zip").use { unzipStream(it, jdkDir) }
-            } else if (!jdkReleaseUrl.isNullOrBlank()) {
+            } else {
                 val tmpJdk = File(context.cacheDir, "jdk.zip")
-                downloadFile(jdkReleaseUrl, tmpJdk, "JDK Runtime", onProgress)
+                downloadFile(jdkReleaseUrl, tmpJdk, "JDK 21 Runtime", onProgress)
                 tmpJdk.inputStream().use { unzipStream(it, jdkDir) }
                 tmpJdk.delete()
             }
